@@ -35,6 +35,7 @@ function StockDetail() {
   const [prediction, setPrediction] = useState(null);
   const [predictionError, setPredictionError] = useState("");
   const [isPredictionLoading, setIsPredictionLoading] = useState(true);
+  const [predictionRefresh, setPredictionRefresh] = useState(0);
   const [history, setHistory] = useState([]);
   const [riskMetrics, setRiskMetrics] = useState(null);
   const [historyError, setHistoryError] = useState("");
@@ -80,7 +81,7 @@ function StockDetail() {
     loadPredictionDirection();
 
     return () => controller.abort();
-  }, [ticker]);
+  }, [ticker, predictionRefresh]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -221,19 +222,36 @@ function StockDetail() {
       </p>
     )}
 
-    <section className="prediction-direction">
-        <div>
-          <p className="section-label">Forecast Direction</p>
-          {isPredictionLoading && <h2>Loading...</h2>}
-          {!isPredictionLoading && predictionError && (
-            <h2 className="prediction-unavailable">Unavailable</h2>
-          )}
-          {!isPredictionLoading && prediction && (
-            <h2 className={`prediction-heading ${predictionDirectionClass}`}>
-              {prediction.direction_label}
-            </h2>
-          )}
-        </div>
+<section className="prediction-direction">
+    <div>
+      <p className="section-label">Forecast Direction</p>
+      {isPredictionLoading && <h2>Loading...</h2>}
+      {!isPredictionLoading && predictionError && (
+        <h2 className="prediction-unavailable">Unavailable</h2>
+      )}
+      {!isPredictionLoading && prediction && (
+        <h2 className={`prediction-heading ${predictionDirectionClass}`}>
+          {prediction.direction_label}
+        </h2>
+      )}
+
+      {/* Refresh or retry the stock prediction */}
+      <button
+        type="button"
+        className="prediction-refresh-button"
+        disabled={isPredictionLoading}
+        onClick={() => {
+          setIsPredictionLoading(true);
+          setPredictionRefresh((previous) => previous + 1);
+        }}
+      >
+        {isPredictionLoading
+          ? "Refreshing..."
+          : predictionError
+            ? "Retry Prediction"
+            : "Refresh Prediction"}
+      </button>
+    </div>
 
         {!isPredictionLoading && prediction && (
           <div className="prediction-metrics">

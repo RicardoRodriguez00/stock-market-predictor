@@ -1216,3 +1216,24 @@ button {
   }
 }
 
+.prediction-refresh-button {
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.prediction-refresh-button:hover:not(:disabled) {
+  background-color: rgba(148, 163, 184, 0.15);
+}
+
+.prediction-refresh-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
