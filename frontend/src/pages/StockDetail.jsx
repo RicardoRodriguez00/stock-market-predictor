@@ -36,6 +36,7 @@ function StockDetail() {
   const [predictionError, setPredictionError] = useState("");
   const [isPredictionLoading, setIsPredictionLoading] = useState(true);
   const [predictionRefresh, setPredictionRefresh] = useState(0);
+  const [cooldown, setCooldown] = useState(0);
   const [history, setHistory] = useState([]);
   const [riskMetrics, setRiskMetrics] = useState(null);
   const [historyError, setHistoryError] = useState("");
@@ -82,6 +83,17 @@ function StockDetail() {
 
     return () => controller.abort();
   }, [ticker, predictionRefresh]);
+
+  // Countdown timer for prediction refresh cooldown
+useEffect(() => {
+  if (cooldown <= 0) return;
+
+  const timer = setTimeout(() => {
+    setCooldown((previous) => Math.max(0, previous - 1));
+  }, 1000);
+
+  return () => clearTimeout(timer);
+}, [cooldown]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -237,20 +249,23 @@ function StockDetail() {
 
       {/* Refresh or retry the stock prediction */}
       <button
-        type="button"
-        className="prediction-refresh-button"
-        disabled={isPredictionLoading}
-        onClick={() => {
-          setIsPredictionLoading(true);
-          setPredictionRefresh((previous) => previous + 1);
-        }}
-      >
-        {isPredictionLoading
-          ? "Refreshing..."
-          : predictionError
-            ? "Retry Prediction"
-            : "Refresh Prediction"}
-      </button>
+  type="button"
+  className="prediction-refresh-button"
+  disabled={isPredictionLoading || cooldown > 0}
+  onClick={() => {
+    setIsPredictionLoading(true);
+    setPredictionRefresh((previous) => previous + 1);
+    setCooldown(30);
+  }}
+>
+  {isPredictionLoading
+    ? "Refreshing..."
+    : cooldown > 0
+      ? `Refresh available in ${cooldown}s`
+      : predictionError
+        ? "Retry Prediction"
+        : "Refresh Prediction"}
+</button>
     </div>
 
         {!isPredictionLoading && prediction && (
