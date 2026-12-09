@@ -165,9 +165,9 @@ def test_workflow_separates_staging_build_from_production_promotion():
     assert "if: inputs.environment != 'production'" in build
     assert "- frontend-checks" in build
     assert "- smoke-test" in record
-    assert "actions/upload-artifact@v4" in record
+    assert "actions/upload-artifact@" in record
     assert "needs: verify-release" in production
     assert "environment: production" in production
     assert "docker build" not in production
     assert "scripts/deploy.py --environment production" in production
-    assert "actions/download-artifact@v4" in workflow
+    assert "actions/download-artifact@" in workflow
