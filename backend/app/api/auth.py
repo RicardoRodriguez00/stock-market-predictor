@@ -19,6 +19,12 @@ from app.services.auth import (
     register_investor,
     verify_access_token,
 )
+from app.services.login_throttle import (
+    LoginLockedError,
+    check_login_allowed,
+    record_failed_login,
+    record_successful_login,
+)
 from app.services.password_reset_delivery import send_password_reset_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -166,13 +172,25 @@ def login(
 ) -> LoginResponse:
     """Authenticate a registered investor and return a bearer token."""
     try:
+        check_login_allowed(credentials.email)
+    except LoginLockedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+        ) from exc
+
+    try:
         investor = authenticate_investor(
             credentials.email,
             credentials.password,
             db=db,
         )
     except AuthenticationError as exc:
+        record_failed_login(credentials.email)
         raise _unauthorized(str(exc)) from exc
+
+    record_successful_login(credentials.email)
 
     return LoginResponse(
         access_token=create_access_token(investor.email),
