@@ -200,6 +200,10 @@ function Dashboard() {
         <Link to="/notifications" className="back-button">
           Notifications
         </Link>
+        
+         <Link to="/education" className="back-button">
+          Educational Resources
+        </Link>
       </div>
 
       <p>Select a stock to view its historical performance.</p>

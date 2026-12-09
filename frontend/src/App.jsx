@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Home from "./pages/Home";
 import Dashboard from "./pages/Dashboard";
+import EducationalResources from "./pages/EducationalResources";
 import StockDetail from "./pages/StockDetail";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -33,6 +34,8 @@ function App() {
         <Route path="/watchlist" element={<Watchlist />} />
         {/* Grid of all tracked defense stocks */}
         <Route path="/dashboard" element={<Dashboard />} />
+        {/* US-43: Public investment education */}
+        <Route path="/education" element={<EducationalResources />} />
         {/* Shows the data for an individual stock */}
         <Route path="/stocks/:ticker" element={<StockDetail />} />
        {/* US-39/40: Absolute-price alerts */}
