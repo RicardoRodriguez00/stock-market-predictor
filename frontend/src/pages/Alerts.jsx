@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   getAlerts,
   createAlert,
+  deleteAlert,
   getAlertToken,
 } from "../features/alerts_api";
 
@@ -282,8 +283,6 @@ export default function Alerts() {
     if (!token || type !== "price") return;
     const controller = new AbortController();
     let timer;
-    setCurrentPrice(null);
-    setPriceUnavailable(false);
 
     async function loadPrice() {
       try {
@@ -386,7 +385,11 @@ export default function Alerts() {
             <select
               id="alert-stock"
               value={ticker}
-              onChange={(event) => setTicker(event.target.value)}
+              onChange={(event) => {
+                setTicker(event.target.value);
+                setCurrentPrice(null);
+                setPriceUnavailable(false);
+              }}
             >
               {STOCKS.map((stock) => (
                 <option key={stock} value={stock}>
