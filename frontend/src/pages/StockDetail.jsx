@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { downloadStockPdf } from "../utils/pdfExport.js";
@@ -29,12 +30,15 @@ function formatCurrency(value) {
 function StockDetail() {
   const token = localStorage.getItem("stock-market-auth-token");
   const { ticker } = useParams();
+
   const [range, setRange] = useState("1Y");
   const [isPdfExporting, setIsPdfExporting] = useState(false);
   const [pdfExportError, setPdfExportError] = useState("");
   const [prediction, setPrediction] = useState(null);
   const [predictionError, setPredictionError] = useState("");
   const [isPredictionLoading, setIsPredictionLoading] = useState(true);
+  const [predictionRefresh, setPredictionRefresh] = useState(0);
+  const [cooldown, setCooldown] = useState(0);
   const [history, setHistory] = useState([]);
   const [riskMetrics, setRiskMetrics] = useState(null);
   const [historyError, setHistoryError] = useState("");
@@ -62,9 +66,13 @@ function StockDetail() {
         }
 
         const data = await response.json();
+
         if (!isValidPrediction(data)) {
-          throw new Error("Prediction data is incomplete. Please try again later.");
+          throw new Error(
+            "Prediction data is incomplete. Please try again later.",
+          );
         }
+
         setPrediction(data);
       } catch (error) {
         if (error.name !== "AbortError") {
@@ -80,7 +88,18 @@ function StockDetail() {
     loadPredictionDirection();
 
     return () => controller.abort();
-  }, [ticker]);
+  }, [ticker, predictionRefresh]);
+
+  // Sprint 6 - Prediction refresh cooldown
+  useEffect(() => {
+    if (cooldown <= 0) return;
+
+    const timer = setTimeout(() => {
+      setCooldown((previous) => Math.max(0, previous - 1));
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -102,11 +121,13 @@ function StockDetail() {
         }
 
         const result = await response.json();
+
         if (!Array.isArray(result.data)) {
           throw new Error("Historical data is unavailable.");
         }
 
         setHistory(result.data);
+
         setRiskMetrics(
           result.risk_metrics && typeof result.risk_metrics === "object"
             ? result.risk_metrics
@@ -158,6 +179,7 @@ function StockDetail() {
     }
 
     loadModelMetrics();
+
     return () => controller.abort();
   }, []);
 
@@ -184,15 +206,17 @@ function StockDetail() {
       console.error("PDF export failed:", error);
 
       setPdfExportError(
-        "Unable to export PDF. Check your connection and try again."
+        "Unable to export PDF. Check your connection and try again.",
       );
     } finally {
       setIsPdfExporting(false);
     }
   }
+
   return (
-  <main className="stock-detail-page">
-    <Link to="/dashboard">Back to Dashboard</Link>
+    <main className="stock-detail-page">
+      <Link to="/dashboard">Back to Dashboard</Link>
+
       <div className="stock-header">
         <h1>{ticker}</h1>
 
@@ -214,32 +238,56 @@ function StockDetail() {
         </div>
       </div>
 
+      {pdfExportError && (
+        <p className="pdf-export-error" role="alert">
+          {pdfExportError}
+        </p>
+      )}
 
-    {pdfExportError && (
-      <p className="pdf-export-error" role="alert">
-        {pdfExportError}
-      </p>
-    )}
-
-    <section className="prediction-direction">
+      <section className="prediction-direction">
         <div>
           <p className="section-label">Forecast Direction</p>
+
           {isPredictionLoading && <h2>Loading...</h2>}
+
           {!isPredictionLoading && predictionError && (
             <h2 className="prediction-unavailable">Unavailable</h2>
           )}
+
           {!isPredictionLoading && prediction && (
             <h2 className={`prediction-heading ${predictionDirectionClass}`}>
               {prediction.direction_label}
             </h2>
           )}
+
+          {/* Sprint 6 - Refresh or retry the stock prediction */}
+          <button
+            type="button"
+            className="prediction-refresh-button"
+            disabled={isPredictionLoading || cooldown > 0}
+            onClick={() => {
+              setIsPredictionLoading(true);
+              setPredictionRefresh((previous) => previous + 1);
+              setCooldown(30);
+            }}
+          >
+            {isPredictionLoading
+              ? "Refreshing..."
+              : cooldown > 0
+                ? `Refresh available in ${cooldown}s`
+                : predictionError
+                  ? "Retry Prediction"
+                  : "Refresh Prediction"}
+          </button>
         </div>
 
         {!isPredictionLoading && prediction && (
           <div className="prediction-metrics">
             <div>
               <span>Predicted Price</span>
-              <strong>{formatCurrency(prediction.predicted_price)}</strong>
+              <strong>
+                {formatCurrency(prediction.predicted_price)}
+              </strong>
             </div>
 
             <div>
@@ -251,10 +299,15 @@ function StockDetail() {
                   : "Not available"}
               </strong>
             </div>
+
             {hasPredictionConfidence && (
               <div className="prediction-confidence">
                 <span>{prediction.confidence_label}</span>
-                <strong>{prediction.prediction_confidence.toFixed(1)}%</strong>
+
+                <strong>
+                  {prediction.prediction_confidence.toFixed(1)}%
+                </strong>
+
                 <div
                   className="confidence-track"
                   aria-label={`Prediction confidence ${prediction.prediction_confidence.toFixed(1)} percent`}
@@ -266,10 +319,11 @@ function StockDetail() {
                     }}
                   />
                 </div>
+
                 <small>
                   {Number.isFinite(prediction.prediction_uncertainty)
-                  ? `${prediction.prediction_uncertainty.toFixed(1)}% uncertainty`
-                  : "Uncertainty unavailable"}
+                    ? `${prediction.prediction_uncertainty.toFixed(1)}% uncertainty`
+                    : "Uncertainty unavailable"}
                 </small>
               </div>
             )}
@@ -277,7 +331,9 @@ function StockDetail() {
         )}
 
         {!isPredictionLoading && predictionError && (
-          <p className="prediction-error" role="alert">{predictionError}</p>
+          <p className="prediction-error" role="alert">
+            {predictionError}
+          </p>
         )}
       </section>
 
@@ -285,8 +341,12 @@ function StockDetail() {
         <PredictionFactors explanation={prediction.explanation} />
       )}
 
-      <section className="risk-performance" aria-labelledby="risk-performance-title">
+      <section
+        className="risk-performance"
+        aria-labelledby="risk-performance-title"
+      >
         <h2 id="risk-performance-title">Risk &amp; Return</h2>
+
         <p>
           Measures for the selected {range} historical period
           {riskMetrics?.price_basis === "adjusted_close"
@@ -295,12 +355,14 @@ function StockDetail() {
         </p>
 
         {isHistoryLoading && <p>Calculating risk measures...</p>}
+
         {!isHistoryLoading && historyError && (
           <p className="history-error">
             Risk measures are unavailable because historical data could not be
             loaded.
           </p>
         )}
+
         {!isHistoryLoading && !historyError && riskMetrics && (
           <>
             <dl className="risk-metric-grid">
@@ -309,27 +371,38 @@ function StockDetail() {
                 <dd>{formatPercent(riskMetrics.period_return, true)}</dd>
                 <small>First to latest close</small>
               </div>
+
               <div className="risk-metric-card">
                 <dt>Annualized volatility</dt>
-                <dd>{formatPercent(riskMetrics.annualized_volatility)}</dd>
+                <dd>
+                  {formatPercent(riskMetrics.annualized_volatility)}
+                </dd>
                 <small>Daily return variability × √252</small>
               </div>
+
               <div className="risk-metric-card">
                 <dt>Maximum drawdown</dt>
                 <dd>{formatPercent(riskMetrics.max_drawdown)}</dd>
                 <small>Largest peak-to-trough decline</small>
               </div>
+
               <div className="risk-metric-card">
                 <dt>Lowest daily return</dt>
-                <dd>{formatPercent(riskMetrics.worst_daily_return, true)}</dd>
+                <dd>
+                  {formatPercent(riskMetrics.worst_daily_return, true)}
+                </dd>
                 <small>Lowest close-to-close return in this period</small>
               </div>
+
               <div className="risk-metric-card">
                 <dt>Highest daily return</dt>
-                <dd>{formatPercent(riskMetrics.best_daily_return, true)}</dd>
+                <dd>
+                  {formatPercent(riskMetrics.best_daily_return, true)}
+                </dd>
                 <small>Highest close-to-close return in this period</small>
               </div>
             </dl>
+
             <p className="risk-method-note">
               Based on {riskMetrics.daily_return_observations} daily returns.
               Volatility is annualized using 252 trading days; it describes
@@ -337,23 +410,26 @@ function StockDetail() {
             </p>
           </>
         )}
+
         {!isHistoryLoading && !historyError && !riskMetrics && (
           <p>Risk measures are not available for this historical response.</p>
         )}
       </section>
 
-      <section className="model-performance" aria-labelledby="model-performance-title">
-        <h2 id="model-performance-title">Prediction Model Accuracy</h2>
-        <p>
-          Historical forecast errors are shown alongside market risk for
-          context. Lower MAE and RMSE indicate smaller price prediction errors;
-          they are not measures of investment risk.
-        </p>
-        {isModelMetricsLoading && <p>Loading model metrics...</p>}
-        {!isModelMetricsLoading && modelMetricsError && (
-          <p className="history-error">{modelMetricsError}</p>
-        )}
-        {!isModelMetricsLoading && modelMetrics && (
+      {/* Display model accuracy only when metrics are available */}
+      {!isModelMetricsLoading && !modelMetricsError && modelMetrics && (
+        <section
+          className="model-performance"
+          aria-labelledby="model-performance-title"
+        >
+          <h2 id="model-performance-title">Prediction Model Accuracy</h2>
+
+          <p>
+            Historical forecast errors are shown alongside market risk for
+            context. Lower MAE and RMSE indicate smaller price prediction
+            errors; they are not measures of investment risk.
+          </p>
+
           <div className="model-metrics-table-wrap">
             <table className="model-metrics-table">
               <thead>
@@ -363,12 +439,14 @@ function StockDetail() {
                   <th scope="col">Prediction model</th>
                 </tr>
               </thead>
+
               <tbody>
                 <tr>
                   <th scope="row">MAE</th>
                   <td>{formatCurrency(modelMetrics.baseline?.mae)}</td>
                   <td>{formatCurrency(modelMetrics.model?.mae)}</td>
                 </tr>
+
                 <tr>
                   <th scope="row">RMSE</th>
                   <td>{formatCurrency(modelMetrics.baseline?.rmse)}</td>
@@ -377,12 +455,16 @@ function StockDetail() {
               </tbody>
             </table>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {!isPredictionLoading && prediction && (
-        <section className="economic-factors" aria-labelledby="economic-factors-title">
+        <section
+          className="economic-factors"
+          aria-labelledby="economic-factors-title"
+        >
           <h2 id="economic-factors-title">Economic Context</h2>
+
           <p>
             Published indicators available before the latest closing price used
             for this forecast
@@ -396,11 +478,13 @@ function StockDetail() {
               {economicFactors.map((factor) => (
                 <li className="factor-card" key={factor.id}>
                   <span>{factor.name}</span>
+
                   <strong>
                     {Number.isFinite(factor.value)
                       ? `${factor.value.toFixed(2)}${factor.unit}`
                       : "Not available"}
                   </strong>
+
                   <small>Published {factor.published_on}</small>
                 </li>
               ))}
@@ -424,11 +508,17 @@ function StockDetail() {
         </div>
 
         {isHistoryLoading && <p>Loading historical data...</p>}
+
         {!isHistoryLoading && historyError && (
           <p className="history-error">{historyError}</p>
         )}
+
         {!isHistoryLoading && !historyError && (
-          <StockChart data={history} range={range} prediction={prediction} />
+          <StockChart
+            data={history}
+            range={range}
+            prediction={prediction}
+          />
         )}
       </section>
     </main>
