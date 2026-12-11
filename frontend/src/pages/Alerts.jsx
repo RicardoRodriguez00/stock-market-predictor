@@ -15,6 +15,9 @@ import {
   deleteMarketAlert,
 } from "../services/marketAlerts";
 
+const API_URL = (import.meta.env.VITE_API_BASE_URL ||
+  import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/+$/, "");
+
 const STOCKS = ["LMT", "RTX", "NOC", "GD", "LHX", "BA"];
 
 export default function Alerts() {
@@ -32,6 +35,8 @@ export default function Alerts() {
   const [ticker, setTicker] = useState("LMT");
   const [condition, setCondition] = useState("above");
   const [threshold, setThreshold] = useState("");
+  const [currentPrice, setCurrentPrice] = useState(null);
+  const [priceUnavailable, setPriceUnavailable] = useState(false);
 
   const [editingId, setEditingId] = useState(null);
   const [editThreshold, setEditThreshold] = useState("");
@@ -274,6 +279,43 @@ export default function Alerts() {
       setBusy(false);
     }
   }
+  useEffect(() => {
+    if (!token || type !== "price") return;
+    const controller = new AbortController();
+    let timer;
+
+    async function loadPrice() {
+      try {
+        const response = await fetch(
+          `${API_URL}/stocks/${encodeURIComponent(ticker)}`,
+          { signal: controller.signal }
+        );
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (typeof data.current_price !== "number" ||
+            !Number.isFinite(data.current_price) || data.current_price <= 0) {
+          throw new Error("Invalid stock price");
+        }
+        if (!controller.signal.aborted) {
+          setCurrentPrice(data.current_price);
+          setPriceUnavailable(false);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setCurrentPrice(null);
+          setPriceUnavailable(true);
+          console.error("Failed to retrieve stock price", err);
+        }
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(loadPrice, 30000);
+      }
+    }
+    loadPrice();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [ticker, token, type]);
 
   const allAlerts = [
     ...priceAlerts.map((alert) => ({
@@ -343,7 +385,11 @@ export default function Alerts() {
             <select
               id="alert-stock"
               value={ticker}
-              onChange={(event) => setTicker(event.target.value)}
+              onChange={(event) => {
+                setTicker(event.target.value);
+                setCurrentPrice(null);
+                setPriceUnavailable(false);
+              }}
             >
               {STOCKS.map((stock) => (
                 <option key={stock} value={stock}>
@@ -395,7 +441,13 @@ export default function Alerts() {
               onChange={(event) =>
                 setThreshold(event.target.value)
               }
-              placeholder={type === "price" ? "500" : "5"}
+              placeholder={
+                type === "price"
+                  ? currentPrice != null
+                    ? Number(currentPrice).toFixed(2)
+                    : priceUnavailable ? "Price unavailable" : "Loading price..."
+                  : "5"
+              }
             />
           </div>
 
