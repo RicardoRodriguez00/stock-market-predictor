@@ -36,11 +36,11 @@ def test_current_stock_info_returns_expected_values(mock_ticker):
 @patch("app.services.current_stock_info.yf.Ticker")
 def test_missing_current_price_raises_stock_data_error(mock_ticker):
     mock_stock = Mock()
-    mock_stock.fast_info = {
-        "last_price": None,
-        "previous_close": 495.00,
-        "last_volume": 1234567,
-    }
+    mock_stock.fast_info = Mock(
+        last_price=500.25,
+        previous_close=495.00,
+        last_volume=1234567,
+    )
     mock_ticker.return_value = mock_stock
 
     with pytest.raises(StockDataError):
