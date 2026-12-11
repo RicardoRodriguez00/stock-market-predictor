@@ -49,9 +49,9 @@ def get_current_stock_info(ticker: str) -> dict[str, Any]:
         stock = yf.Ticker(symbol)
         info = stock.fast_info
 
-        current_price = info.get("last_price")
-        previous_close = info.get("previous_close")
-        volume = info.get("last_volume")
+        current_price = info.last_price
+        previous_close = info.previous_close
+        volume = info.last_volume
 
         if current_price is None:
             raise StockDataError(f"Current price could not be retrieved for {symbol}.")
