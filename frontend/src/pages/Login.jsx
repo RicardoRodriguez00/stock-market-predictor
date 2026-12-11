@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import {
+  SERVICE_UNAVAILABLE_MESSAGE,
+  loginErrorMessage,
+} from "../utils/loginErrors.js";
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 const TOKEN_STORAGE_KEY = "stock-market-auth-token";
 const USER_STORAGE_KEY = "stock-market-auth-user";
@@ -30,11 +35,8 @@ function Login() {
       });
 
       if (!response.ok) {
-        if (response.status === 401) {
-          throw new Error("The email or password you entered is incorrect.");
-        }
         throw new Error(
-          "Unable to reach the login service. Make sure the backend is running on port 8000, then try again.",
+          loginErrorMessage(response.status, response.headers.get("Retry-After")),
         );
       }
 
@@ -46,7 +48,7 @@ function Login() {
       });
     } catch (loginError) {
       setError(loginError instanceof TypeError
-        ? "Unable to reach the login service. Make sure the backend is running on port 8000, then try again."
+        ? SERVICE_UNAVAILABLE_MESSAGE
         : loginError.message);
     } finally {
       setIsSubmitting(false);
