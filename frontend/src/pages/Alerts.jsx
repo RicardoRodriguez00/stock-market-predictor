@@ -4,7 +4,6 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   getAlerts,
   createAlert,
-  deleteAlert,
   getAlertToken,
 } from "../features/alerts_api";
 
