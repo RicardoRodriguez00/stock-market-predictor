@@ -1,5 +1,6 @@
-from unittest.mock import Mock, patch
 from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
 import pytest
 
 from app.services.current_stock_info import (
